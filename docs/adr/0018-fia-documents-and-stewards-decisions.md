@@ -41,7 +41,7 @@ requests. Browsers cannot load the PDFs in a viewer of ours (no CORS).
 - One fia.com request per `FIA_REQUEST_INTERVAL_S` (10 s) across processes: an atomic slot in
   the shared cache, on top of `racedata`'s own limiter. A reader opening a PDF raises a flag so
   the import steps aside; the reader waits at most 12 s, then gets HTTP 429 with `Retry-After`.
-- `GET /documents/{id}/pdf` relays the PDF (cached a week, never written to disk). This is the
+- `GET /documents/{id}/pdf` relays the PDF (cached a week, 32 at most, never written to disk). This is the
   one exception to "views never call upstream", kept in `paddock.relay` behind `racedata`.
 - Web: `/documents` (Grand Prix picker, category filter, full-text search with snippets, pdf.js
   viewer `pdfjs-dist` 4.10 (Apache-2.0) loaded on demand, text alternative, the ruling with a

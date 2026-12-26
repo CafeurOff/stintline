@@ -114,6 +114,8 @@ CELERY_RESULT_BACKEND = REDIS_URL
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_TIME_LIMIT = 2 * 60 * 60
+"""Far above the longest import: a task stuck on something would hold its queue for good."""
 CELERY_TIMEZONE = "UTC"
 # Team radio transcription (Whisper, ADR 0029) has its own queue and worker: a long backlog
 # never holds an import up, and the model's memory is given back after every task.
@@ -185,8 +187,12 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"simulate": env.str("SIMULATE_RATE", default="240/min")},
+    # One reverse proxy: the client is the address it added. Without this, the whole
+    # X-Forwarded-For header is the client, and changing it resets the rate limit.
+    "NUM_PROXIES": 1,
 }
 
+SWAGGER_UI = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0"
 SPECTACULAR_SETTINGS = {
     "TITLE": "StintLine API",
     "DESCRIPTION": (
@@ -198,6 +204,9 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
+    # A fixed version: "@latest", the default, runs whatever was published last.
+    "SWAGGER_UI_DIST": SWAGGER_UI,
+    "SWAGGER_UI_FAVICON_HREF": f"{SWAGGER_UI}/favicon-32x32.png",
     "ENUM_NAME_OVERRIDES": {
         "ComponentStatusEnum": "stintline.core.api.serializers.COMPONENT_STATUS_CHOICES",
         "TyreCompoundEnum": "stintline.strategy_api.api.serializers.COMPOUND_CHOICES",
