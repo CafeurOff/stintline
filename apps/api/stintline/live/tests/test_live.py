@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
+from collections.abc import Iterator
 from io import StringIO
 from pathlib import Path
 from typing import Any
@@ -13,6 +15,7 @@ from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 from django.core.cache import cache
 from django.core.management import call_command
+from django.db import OperationalError
 from rest_framework.test import APIClient
 
 from config.asgi import application
@@ -21,9 +24,17 @@ from racedata.live.protocol import Closed, Feed, Snapshot
 from racedata.live.snapshot import LiveCar
 from stintline.live.api.serializers import LiveSnapshotSerializer
 from stintline.live.api.views import live_state
+from stintline.live.beat import Beat
 from stintline.live.circuit import CircuitContext, circuit_context
 from stintline.live.demo import _Car, colour_sectors
-from stintline.live.publisher import CACHE_KEY, GROUP, Publisher
+from stintline.live.publisher import (
+    CACHE_KEY,
+    CONNECTED_KEY,
+    GROUP,
+    Publisher,
+    connected_at,
+    mark_connected,
+)
 from stintline.live.strategy import pit_now, race_gaps
 from stintline.racing.models import Session, SessionKind
 
@@ -399,3 +410,79 @@ def test_live_connects_through_the_configured_relay(
         {"relay_url": "https://relay.test", "relay_token": "s3cret"},
         {"relay_url": None, "relay_token": None},
     ]
+
+
+# ------------------------------------------------------------------ beat
+
+
+def _beat(context: Any = lambda key: CONTEXT) -> tuple[Publisher, Beat]:
+    publisher = Publisher(context=context)
+    publisher.apply(Snapshot(SNAPSHOT))
+    return publisher, Beat(publisher)
+
+
+def test_beat_publishes_again_once_the_cache_is_back(
+    db: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    publisher, beat = _beat()
+    cache.delete(CACHE_KEY)
+
+    def cache_is_down(data: Any) -> None:
+        raise ConnectionError("Redis restarts")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(publisher, "send", cache_is_down)
+        asyncio.run(beat.step())
+    assert cache.get(CACHE_KEY) is None
+
+    # No new event from the feed: the state that was not published still goes out.
+    publisher._last_publish = 0.0
+    asyncio.run(beat.step())
+
+    assert cache.get(CACHE_KEY)["lap"] == 71
+
+
+def test_beat_reads_the_circuit_again_after_a_database_error(db: None) -> None:
+    answers: Iterator[CircuitContext | OperationalError] = iter(
+        [OperationalError("server closed the connection"), CONTEXT]
+    )
+
+    def context(key: int | None) -> CircuitContext:
+        answer = next(answers)
+        if isinstance(answer, OperationalError):
+            raise answer
+        return answer
+
+    cache.delete(CACHE_KEY)
+    _, beat = _beat(context)
+
+    asyncio.run(beat.step())
+    assert cache.get(CACHE_KEY) is None
+    asyncio.run(beat.step())
+
+    assert cache.get(CACHE_KEY)["pit_loss_s"] == CONTEXT.pit_loss_s
+
+
+def test_beat_records_that_the_feed_answers_only_while_it_does(db: None) -> None:
+    cache.delete(CONNECTED_KEY)
+    _, beat = _beat()
+
+    asyncio.run(beat.step())
+    assert connected_at() == 0.0
+
+    beat.on_connection(True)
+    asyncio.run(beat.step())
+    assert connected_at() == pytest.approx(time.time(), abs=5)
+
+
+def test_metrics_tell_when_the_feed_last_answered(client: Any, db: None) -> None:
+    mark_connected()
+
+    body = client.get("/metrics", REMOTE_ADDR="127.0.0.1").content.decode()
+
+    line = next(
+        row
+        for row in body.splitlines()
+        if row.startswith("stintline_live_connected_timestamp_seconds ")
+    )
+    assert float(line.split()[1]) == pytest.approx(time.time(), abs=5)

@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import Any
 
 import structlog
-from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
 
@@ -28,7 +27,8 @@ from racedata.live.protocol import Event
 from racedata.radio import TranscriptionUnavailableError
 from stintline.ingestion import radio
 from stintline.ingestion.sources import MODE_HTTP, build_sources
-from stintline.live.publisher import PUBLISH_INTERVAL_S, Publisher
+from stintline.live.beat import Beat
+from stintline.live.publisher import Publisher
 from stintline.live.radio import LIVE_RADIO_INTERVAL_S, RadioListener
 
 log = structlog.get_logger(__name__)
@@ -79,27 +79,14 @@ class Command(BaseCommand):
                 # Recording is a bonus: the live view must run without it.
                 log.warning("live_recording_disabled", path=str(path), error=str(exc))
                 self.stderr.write(f"Cannot record to {path} ({exc}); continuing without")
-        send = sync_to_async(publisher.send)
-        load_circuit = sync_to_async(publisher.load_circuit)
-
-        async def flush(*, force: bool = False) -> None:
-            if publisher.needs_circuit():
-                await load_circuit()
-            data = publisher.take_if_due(force=force)
-            if data is not None:
-                await send(data)
+        beat = Beat(publisher)
 
         async def on_event(event: Event) -> None:
             publisher.apply(event)
             if recorder is not None:
                 recorder.write(event)
 
-        async def heartbeat() -> None:
-            while True:
-                await asyncio.sleep(PUBLISH_INTERVAL_S)
-                await flush()
-
-        ticker = asyncio.create_task(heartbeat())
+        ticker = asyncio.create_task(beat.run())
         listener = None
         sources = build_sources(MODE_HTTP) if transcribe and radio.enabled() else None
         if sources is not None and sources.radio is not None:
@@ -111,12 +98,12 @@ class Command(BaseCommand):
                 self.stdout.write(f"Replaying {replay} at x{speed}")
                 async for event in recording.replay(replay, speed=speed):
                     await on_event(event)
-                await flush(force=True)
+                await beat.flush(force=True)
                 self.stdout.write(self.style.SUCCESS("Replay finished"))
             else:
                 self.stdout.write("Following the live timing feed (Ctrl+C to stop)")
-                await run_forever(on_event, connect=_connect)
-                await flush(force=True)
+                await run_forever(on_event, connect=_connect, on_connection=beat.on_connection)
+                await beat.flush(force=True)
         finally:
             ticker.cancel()
             if listener is not None:
@@ -135,4 +122,6 @@ class Command(BaseCommand):
                 log.warning("live_radio_transcription_unavailable")
                 self.stderr.write("Team radio not transcribed: faster-whisper is not installed")
                 return
+            except Exception:
+                log.exception("live_radio_failed")
             await asyncio.sleep(LIVE_RADIO_INTERVAL_S)
