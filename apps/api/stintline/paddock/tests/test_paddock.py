@@ -5,7 +5,9 @@ from typing import Any, ClassVar
 import pytest
 from django.core.cache import cache
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from racedata.errors import UpstreamUnavailableError
@@ -13,12 +15,15 @@ from racedata.models import FiaCategory, FiaDocumentRef, StewardsDecisionRecord
 from racedata.models import Penalty as PenaltyRecord
 from racedata.providers.fia import FiaSource
 from racedata.sources import build_fixture_sources
-from stintline.paddock import refresh, relay, services, tasks, throttle
+from stintline.paddock import refresh, relay, selectors, services, tasks, throttle
 from stintline.paddock.models import FiaDocument, FiaEventListing, StewardsDecision
 from stintline.racing.models import Event, SessionKind
 from stintline.racing.tests.factories import CircuitFactory, EventFactory, SeasonFactory
 
 pytestmark = pytest.mark.django_db
+postgres_only = pytest.mark.skipif(
+    connection.vendor != "postgresql", reason="full-text search needs Postgres"
+)
 
 HUNGARY = "Hungarian Grand Prix"
 NOW = dt.datetime(2026, 11, 13, 12, tzinfo=dt.UTC)
@@ -314,6 +319,40 @@ def test_search_finds_text_and_shows_a_snippet(seeded: None) -> None:
     assert "Erratic" in hit["title"]
     assert "moved twice" in hit["snippet"]
     assert hit["decision"]["penalty_points"] == 1
+
+
+def test_search_finds_a_text_read_after_the_listing(seeded: None) -> None:
+    document = FiaDocument.objects.filter(text="").first()
+    assert document is not None
+    client = APIClient()
+    before = client.get("/api/v1/documents", {"q": "zebra crossing"}).json()
+
+    document.text = "The car stopped on a zebra crossing."
+    document.save(update_fields=["text"])
+    after = client.get("/api/v1/documents", {"q": "zebra crossing"}).json()
+
+    assert before["count"] == 0
+    assert [d["id"] for d in after["results"]] == [document.pk]
+
+
+@postgres_only
+def test_search_puts_title_matches_first(seeded: None) -> None:
+    text_match, title_match = FiaDocument.objects.order_by("-published_at")[:2]
+    FiaDocument.objects.filter(pk=text_match.pk).update(text="A zebra was seen.")
+    FiaDocument.objects.filter(pk=title_match.pk).update(title="Zebra on track")
+
+    found = selectors.documents(search="zebra")
+
+    assert [d.pk for d in found] == [title_match.pk, text_match.pk]
+
+
+@postgres_only
+def test_search_reads_the_stored_words_instead_of_parsing_every_text(seeded: None) -> None:
+    with CaptureQueriesContext(connection) as queries:
+        APIClient().get("/api/v1/documents", {"q": "moved twice"})
+
+    assert queries.captured_queries
+    assert not [q["sql"] for q in queries.captured_queries if "to_tsvector" in q["sql"]]
 
 
 def test_filters_by_category_and_car(seeded: None) -> None:

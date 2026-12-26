@@ -43,6 +43,10 @@ requests. Browsers cannot load the PDFs in a viewer of ours (no CORS).
   the import steps aside; the reader waits at most 12 s, then gets HTTP 429 with `Retry-After`.
 - `GET /documents/{id}/pdf` relays the PDF (cached a week, never written to disk). This is the
   one exception to "views never call upstream", kept in `paddock.relay` behind `racedata`.
+- Search reads words that Postgres stores with each document (`FiaDocument.search`, a generated
+  column: title first, then text), instead of parsing every text on each request: about 50 ms
+  instead of 3 s for 3,000 documents. No GIN index: at this size it saves 20 ms on a rare word and
+  nothing on a common one, where the time goes to ranking.
 - Web: `/documents` (Grand Prix picker, category filter, full-text search with snippets, pdf.js
   viewer `pdfjs-dist` 4.10 (Apache-2.0) loaded on demand, text alternative, the ruling with a
   link to the lap); decisions on the Grand Prix page (table and marks on the lap chart) and on
