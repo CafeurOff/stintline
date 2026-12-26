@@ -91,7 +91,9 @@ DATABASES = {"default": env.db("DATABASE_URL")}
 # A Unix socket directory written as a percent-encoded host (vps-infra:
 # postgresql://user@%2Fvar%2Frun%2Fpostgresql/db) is not decoded by django-environ.
 DATABASES["default"]["HOST"] = unquote(DATABASES["default"].get("HOST", ""))
-DATABASES["default"]["CONN_MAX_AGE"] = env.int("DATABASE_CONN_MAX_AGE", default=60)
+# Under ASGI each request runs in its own thread, so a kept connection is never reused.
+# Opening one over the local socket costs about a millisecond.
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DATABASE_CONN_MAX_AGE", default=0)
 
 REDIS_URL: str = env.str("REDIS_URL", default="redis://localhost:6379/0")
 
