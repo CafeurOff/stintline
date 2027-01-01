@@ -23,6 +23,11 @@ publicly anyway, knowing that this departs from those terms and that F1 may bloc
 - **Delivery.** nginx proxies `/ws/live` (WebSocket, a few connections per address) to the API;
   every other `/ws/` path stays closed.
 
+- **Failures** (2026-12-27). `stintline.live.beat` publishes: a database or cache restart skips
+  beats and never ends them. While the feed answers, the process records it in the cache;
+  `/metrics` exposes `stintline_live_connected_timestamp_seconds`, and an alert fires after an
+  hour of silence, so a broken relay is known before the next session.
+
 ## Consequences
 - The live page works for every visitor while a session runs.
 - If F1 blocks the relay too, the page reads as offline, the importer still stores each session

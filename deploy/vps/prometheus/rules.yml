@@ -34,6 +34,27 @@ groups:
           summary: "StintLine : worker des radios arrêté"
           description: "Plus aucune transcription des radios d'équipe (les imports continuent). `vps logs stintline-radio`."
 
+      - alert: StintlineLiveDown
+        expr: node_systemd_unit_state{name="stintline-live.service",state="active"} == 0 and on() vps_primary == 1
+        for: 10m
+        labels:
+          severity: warning
+          service: stintline
+        annotations:
+          summary: "StintLine : processus du direct arrêté"
+          description: "La page Direct affiche « hors ligne » pendant les séances. `vps logs stintline-live`."
+
+      # The page is only watched during sessions: told in between, while there is time to act.
+      - alert: StintlineLiveFeedUnreachable
+        expr: time() - max(stintline_live_connected_timestamp_seconds) > 3600 and max(stintline_live_connected_timestamp_seconds) > 0 and on() vps_primary == 1
+        for: 10m
+        labels:
+          severity: warning
+          service: stintline
+        annotations:
+          summary: "StintLine : flux du direct injoignable depuis plus d'une heure"
+          description: "Le processus tourne mais le flux officiel ne répond plus : relais ou jeton ? La page Direct sera vide à la prochaine séance. `vps logs stintline-live`."
+
       - alert: StintlineBeatDown
         expr: node_systemd_unit_state{name="stintline-beat.service",state="active"} == 0 and on() vps_primary == 1
         for: 5m

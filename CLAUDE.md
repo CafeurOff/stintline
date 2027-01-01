@@ -38,7 +38,7 @@ apps/api/            Django 5.2 LTS + DRF, Python 3.13, uv. HTTP API, ingestion,
   stintline/technical/   upgrades, power-unit elements and incidents read from FIA technical
                          documents (`reading.py`, registered as paddock readers; `selectors.py`,
                          `read_technical`), technical endpoints (ADR 0019)
-  stintline/live/        live publisher (snapshot + pit now + session history), Channels consumer
+  stintline/live/        live publisher (snapshot + pit now + session history) and its beat, Channels consumer
                          `/ws/live`, `live` and `live_demo` commands, circuit context from stored
                          races, live radio transcription (`radio.py`) (ADR 0011, 0020, 0029)
   stintline/championship/ title maths (ADR 0022): points rules per season (`rules.py`), pure
