@@ -128,11 +128,13 @@ async def run_forever(
     topics: Sequence[str] = TOPICS,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     max_attempts: int | None = None,
+    on_connection: Callable[[bool], None] = lambda connected: None,
 ) -> None:
     """Stream events to ``on_event``, reconnecting with back-off after any failure.
 
     A fresh snapshot follows every reconnection, so no update is lost for long.
     ``max_attempts`` bounds the connections made (tests); ``None`` runs until cancelled.
+    ``on_connection`` is told when the hub answers and when the connection ends.
     """
     attempt = 0
     while max_attempts is None or attempt < max_attempts:
@@ -141,11 +143,19 @@ async def run_forever(
             attempt = 0 if max_attempts is None else attempt
             try:
                 async for event in stream(connection, topics):
+                    on_connection(True)
                     await on_event(event)
             finally:
+                on_connection(False)
                 await connection.close()
             log.info("live_connection_closed")
-        except (OSError, HubError, httpx.HTTPError, websockets.WebSocketException) as exc:
+        except (
+            OSError,
+            HubError,
+            httpx.HTTPError,
+            websockets.WebSocketException,
+            ValueError,  # not JSON: an error page from the hub or the relay
+        ) as exc:
             log.warning("live_connection_failed", error=type(exc).__name__)
         attempt += 1
         await sleep(RETRY_DELAYS_S[min(attempt, len(RETRY_DELAYS_S)) - 1])

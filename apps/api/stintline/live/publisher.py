@@ -29,6 +29,7 @@ PUBLISH_INTERVAL_S = 0.5
 traffic, and a slower one makes the tower lag behind the feed."""
 STALE_AFTER_S = 120
 """A snapshot older than this means the live process stopped: the UI shows offline."""
+CONNECTED_KEY = "live:connected-at"
 
 
 class Publisher:
@@ -111,6 +112,10 @@ class Publisher:
         self.transcripts[url] = text
         self._dirty = True
 
+    def retry(self) -> None:
+        """The last snapshot was not published: the next beat publishes the state again."""
+        self._dirty = True
+
     def take_if_due(self, *, force: bool = False) -> dict[str, Any] | None:
         """The snapshot to publish now, if the state changed and the beat allows it.
 
@@ -137,6 +142,16 @@ class Publisher:
             return False
         self.send(data)
         return True
+
+
+def mark_connected() -> None:
+    cache.set(CONNECTED_KEY, time.time(), None)
+
+
+def connected_at() -> float:
+    """When the feed last answered (0 if never), for the metrics: the page is only watched
+    during sessions, so a feed that stopped answering would go unnoticed until the next one."""
+    return float(cache.get(CONNECTED_KEY) or 0.0)
 
 
 def latest() -> dict[str, Any] | None:
