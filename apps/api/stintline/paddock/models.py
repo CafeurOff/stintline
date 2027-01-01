@@ -6,8 +6,10 @@ text alternative). The PDF is relayed on demand by the API.
 
 from __future__ import annotations
 
+from django.contrib.postgres.search import SearchVectorField
 from django.db import models
 
+from stintline.paddock.search import document_words
 from stintline.racing.models import Driver, Event, Session
 
 
@@ -48,6 +50,12 @@ class FiaDocument(models.Model):
     text = models.TextField(blank=True, help_text="Text extracted from the PDF")
     text_fetched_at = models.DateTimeField(null=True, blank=True)
     listed_at = models.DateTimeField()
+    search = models.GeneratedField(
+        expression=document_words(),
+        output_field=SearchVectorField(null=True),
+        db_persist=True,
+        help_text="Words of the title and text, kept by Postgres (always null on SQLite)",
+    )
 
     class Meta:
         ordering = ["-published_at", "-number"]

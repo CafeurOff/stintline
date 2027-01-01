@@ -417,6 +417,32 @@ def test_run_forever_reconnects_after_a_failure() -> None:
     assert pauses == [client.RETRY_DELAYS_S[0], client.RETRY_DELAYS_S[1]]
 
 
+def test_run_forever_survives_an_answer_that_is_not_json_and_tells_when_it_is_connected() -> None:
+    reports: list[bool] = []
+    connections = iter(
+        [
+            FakeConnection([encode({}), "<html>Bad gateway</html>"]),
+            FakeConnection(
+                frames({"type": 3, "invocationId": "subscribe", "result": {}}, {"type": 7})
+            ),
+        ]
+    )
+
+    async def connect() -> FakeConnection:
+        return next(connections)
+
+    async def ignore(_: Any) -> None:
+        return None
+
+    asyncio.run(
+        client.run_forever(
+            ignore, connect=connect, sleep=ignore, max_attempts=2, on_connection=reports.append
+        )
+    )
+
+    assert reports == [False, True, False]
+
+
 # ------------------------------------------------------------------ recording
 
 
