@@ -41,7 +41,7 @@ requests. Browsers cannot load the PDFs in a viewer of ours (no CORS).
 - One fia.com request per `FIA_REQUEST_INTERVAL_S` (10 s) across processes: an atomic slot in
   the shared cache, on top of `racedata`'s own limiter. A reader opening a PDF raises a flag so
   the import steps aside; the reader waits at most 12 s, then gets HTTP 429 with `Retry-After`.
-- `GET /documents/{id}/pdf` relays the PDF (cached a week, never written to disk). This is the
+- `GET /documents/{id}/pdf` relays the PDF (cached a week, 32 at most, never written to disk). This is the
   one exception to "views never call upstream", kept in `paddock.relay` behind `racedata`.
 - Search reads words that Postgres stores with each document (`FiaDocument.search`, a generated
   column: title first, then text), instead of parsing every text on each request: about 50 ms

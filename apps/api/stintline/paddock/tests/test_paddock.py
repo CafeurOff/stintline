@@ -1,5 +1,8 @@
 import datetime as dt
+from collections.abc import Iterator
+from contextlib import contextmanager
 from io import StringIO
+from types import SimpleNamespace
 from typing import Any, ClassVar
 
 import pytest
@@ -406,6 +409,30 @@ def test_pdf_is_relayed_then_served_from_cache(seeded: None) -> None:
     assert first["Content-Type"] == "application/pdf"
     assert second.status_code == 200
     assert b"".join(second).startswith(b"%PDF")
+
+
+def test_pdf_cache_keeps_a_bounded_number_and_never_mixes_documents(
+    seeded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = FiaDocument.objects.order_by("pk")[:2]
+    fetched: list[str] = []
+
+    def document_pdf(url: str) -> bytes:
+        fetched.append(url)
+        return url.encode()
+
+    @contextmanager
+    def sources() -> Iterator[Any]:
+        yield SimpleNamespace(fia=SimpleNamespace(document_pdf=document_pdf))
+
+    monkeypatch.setattr(relay, "CACHE_SLOTS", 1)
+    monkeypatch.setattr(relay, "open_sources", sources)
+    asked = [first, second, second, first]
+
+    answers = [relay.pdf_bytes(document) for document in asked]
+
+    assert answers == [document.url.encode() for document in asked]
+    assert fetched == [first.url, second.url, first.url]
 
 
 @override_settings(FIA_REQUEST_INTERVAL_S=10.0)
