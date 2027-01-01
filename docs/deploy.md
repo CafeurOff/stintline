@@ -92,7 +92,7 @@ server, managed by the separate vps-infra repository (ADR 0027). `deploy/vps/` d
 Push a tag: `git tag -a v1.2.3 -m "..." && git push origin v1.2.3`. The **Deploy Production**
 workflow runs the whole CI on that commit, then asks the server to deploy it over SSH (a key
 that can only run `deploy`, `build`, `rollback`, `status` and `releases` for this app). On the
-server the release is built as `deploy` (`deploy/vps/build.sh`: uv, Node 22 pinned by
+server the release is built as `deploy` (`deploy/vps/build.sh`: uv, Node 24 pinned by
 checksum, pnpm, collectstatic), `deploy/vps/release.sh` runs `check --deploy` and the
 migrations while beat is stopped, then the switch and a health check on `/api/v1/health`. An
 unhealthy release is rolled back by the server; a failed public check afterwards (health with
