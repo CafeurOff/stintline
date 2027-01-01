@@ -14,6 +14,7 @@ from django.utils import timezone
 from prometheus_client.core import GaugeMetricFamily
 from prometheus_client.registry import Collector
 
+from stintline.live.publisher import connected_at
 from stintline.news.models import Headline
 from stintline.racing.models import INGESTED_KINDS, RACE_KINDS, Season, Session, TelemetryLap
 
@@ -93,4 +94,9 @@ class StintlineCollector(Collector):
             "stintline_last_headlines_timestamp_seconds",
             "Time of the latest news headline fetch (0 if none).",
             _timestamp(last_headline),
+        )
+        yield _gauge(
+            "stintline_live_connected_timestamp_seconds",
+            "Last time the live timing feed answered the live process (0 if never).",
+            connected_at(),
         )

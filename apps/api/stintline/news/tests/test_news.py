@@ -10,6 +10,7 @@ from unittest import mock
 
 import pytest
 from django.core.management import call_command
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from racedata.models import Headline as HeadlineDTO
@@ -117,7 +118,11 @@ def test_headlines_endpoint_rejects_unknown_languages() -> None:
     assert body["status"] == 400
 
 
-def test_refresh_task_and_command_read_the_feeds(settings: Any) -> None:
+def test_refresh_task_and_command_read_the_feeds(
+    settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The recorded feeds keep their dates: read months later, retention would drop them all.
+    monkeypatch.setattr(timezone, "now", lambda: NOW)
     settings.RACEDATA = {**settings.RACEDATA, "MODE": "fixtures"}
 
     assert tasks.refresh_headlines() == 48

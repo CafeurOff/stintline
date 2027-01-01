@@ -12,7 +12,34 @@ tests:
         values: '77x5'
       - series: 'node_systemd_unit_state{name="stintline-radio.service",state="active"}'
         values: '1 0x20'
+      - series: 'node_systemd_unit_state{name="stintline-live.service",state="active"}'
+        values: '1x60 0x30'
+      - series: 'vps_primary'
+        values: '1x420'
+      # Connected for an hour, then nothing more.
+      - series: 'stintline_live_connected_timestamp_seconds{job="stintline"}'
+        values: '0+60x60 3600x120'
     alert_rule_test:
+      - eval_time: 65m
+        alertname: StintlineLiveDown
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: StintlineLiveDown
+        exp_alerts:
+          - exp_labels: {severity: warning, service: stintline, name: stintline-live.service, state: active}
+            exp_annotations:
+              summary: "StintLine : processus du direct arrêté"
+              description: "La page Direct affiche « hors ligne » pendant les séances. `vps logs stintline-live`."
+      - eval_time: 125m
+        alertname: StintlineLiveFeedUnreachable
+        exp_alerts: []
+      - eval_time: 135m
+        alertname: StintlineLiveFeedUnreachable
+        exp_alerts:
+          - exp_labels: {severity: warning, service: stintline}
+            exp_annotations:
+              summary: "StintLine : flux du direct injoignable depuis plus d'une heure"
+              description: "Le processus tourne mais le flux officiel ne répond plus : relais ou jeton ? La page Direct sera vide à la prochaine séance. `vps logs stintline-live`."
       - eval_time: 5m
         alertname: StintlineApiDown
         exp_alerts:
