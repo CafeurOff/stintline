@@ -3,7 +3,7 @@
 [![CI](https://github.com/CafeurOff/stintline/actions/workflows/ci.yml/badge.svg)](https://github.com/CafeurOff/stintline/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)
-![Node 22](https://img.shields.io/badge/node-22-green.svg)
+![Node 24](https://img.shields.io/badge/node-24-green.svg)
 
 StintLine is a Formula 1 site built on public timing and results data. It replays recent races on the real circuit, explains the strategy behind them, and covers every Grand Prix since 1950. It is written for casual fans first, with detailed charts one click further. It is unofficial (see [Disclaimer](#disclaimer)).
 

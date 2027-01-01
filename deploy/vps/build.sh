@@ -4,7 +4,7 @@
 #
 #   - API: venv in apps/api/venv by uv (the version and lockfile CI uses), workspace packages
 #     installed non-editable, static files collected (whitenoise manifest).
-#   - Web: built with a pinned Node 22 (Debian ships 20) and pnpm, into apps/web/dist: nginx
+#   - Web: built with a pinned Node 24 (Debian ships 20) and pnpm, into apps/web/dist: nginx
 #     serves its files, the API renders every page head from its index.html (ADR 0025).
 #     node_modules are removed afterwards; pnpm's store in deploy's home keeps rebuilds fast.
 # Migrations need the real database: deploy/vps/release.sh.
@@ -14,8 +14,8 @@ cd "$REL"
 log() { echo "[build] $*"; }
 
 UV_VERSION=0.13.3
-NODE_VERSION=v22.23.5
-NODE_SHA256=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+NODE_VERSION=v24.24.0
+NODE_SHA256=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
 PNPM_VERSION="$(sed -n 's/.*"packageManager": "pnpm@\([0-9.]*\)".*/\1/p' package.json)"
 tools="$HOME/tools"
 
