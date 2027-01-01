@@ -6,11 +6,12 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.db import connection
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, F, Q, QuerySet
 
 from stintline.paddock.models import STEWARDS_CATEGORIES, FiaDocument, StewardsDecision
+from stintline.paddock.search import SEARCH_CONFIG
 from stintline.racing.models import Event, SessionEntry
 
 SNIPPET_CHARS = 220
@@ -28,8 +29,10 @@ def documents(
 ) -> QuerySet[FiaDocument]:
     """Documents, newest first, or by relevance with ``search`` (Postgres full text; a
     plain contains match on other databases)."""
-    rows = FiaDocument.objects.select_related("event__circuit", "event__season").select_related(
-        "decision__driver__portrait"
+    rows = (
+        FiaDocument.objects.defer("search")
+        .select_related("event__circuit", "event__season")
+        .select_related("decision__driver__portrait")
     )
     if season is not None:
         rows = rows.filter(event__season__year=season)
@@ -42,13 +45,12 @@ def documents(
     if not search:
         return rows.order_by("-published_at", "-number")
     if connection.vendor == "postgresql":
-        vector = SearchVector("title", weight="A") + SearchVector("text", weight="B")
-        query = SearchQuery(search, search_type="websearch")
+        query = SearchQuery(search, search_type="websearch", config=SEARCH_CONFIG)
         # Filter on the match itself: ts_rank gives 1e-20, not 0, to a row that does not
         # match, so ``rank > 0`` would keep every document.
         return (
-            rows.annotate(document=vector, rank=SearchRank(vector, query))
-            .filter(document=query)
+            rows.filter(search=query)
+            .annotate(rank=SearchRank(F("search"), query))
             .order_by("-rank", "-published_at")
         )
     words = _WORD.findall(search) or [search]

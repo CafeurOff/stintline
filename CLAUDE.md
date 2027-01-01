@@ -32,8 +32,9 @@ apps/api/            Django 5.2 LTS + DRF, Python 3.13, uv. HTTP API, ingestion,
                          track DNA (`circuits.py`), every undercut tried at a circuit (`undercuts.py`),
                          analysis endpoints (ADR 0017)
   stintline/paddock/     FIA documents and stewards' decisions: import (`services.py`, `refresh.py`),
-                         shared fia.com slot (`throttle.py`), PDF relay (`relay.py`), search and
-                         decisions (`selectors.py`), endpoints (ADR 0018)
+                         shared fia.com slot (`throttle.py`), PDF relay (`relay.py`), stored search
+                         words (`search.py`), search and decisions (`selectors.py`), endpoints
+                         (ADR 0018)
   stintline/technical/   upgrades, power-unit elements and incidents read from FIA technical
                          documents (`reading.py`, registered as paddock readers; `selectors.py`,
                          `read_technical`), technical endpoints (ADR 0019)
